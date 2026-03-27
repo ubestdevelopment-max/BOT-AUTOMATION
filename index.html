@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RPA Middleware</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f12;
+    --surface: #151820;
+    --surface2: #1c2029;
+    --border: #252c38;
+    --accent: #00e5a0;
+    --lark: #3370ff;
+    --rpa: #a78bfa;
+    --warn: #ff9b3e;
+    --danger: #ff4d6a;
+    --text: #e8eaf0;
+    --muted: #6b7585;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --font-sans: 'IBM Plex Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    padding: 32px 24px;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+  .wrapper { max-width: 860px; margin: 0 auto; position: relative; z-index: 1; }
+
+  /* Header */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 32px; padding-bottom: 22px; border-bottom: 1px solid var(--border);
+  }
+  .header-left h1 { font-family: var(--font-mono); font-size: 11px; font-weight: 500; color: var(--accent); letter-spacing: .14em; text-transform: uppercase; margin-bottom: 5px; }
+  .header-left p  { font-size: 22px; font-weight: 300; letter-spacing: -.02em; }
+  .sys-pill {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 8px 14px; border-radius: 20px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  @keyframes spin  { to{transform:rotate(360deg)} }
+
+  /* Bot cards grid */
+  .bots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-bottom: 20px; }
+
+  /* Bot card */
+  .bot-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 22px; position: relative;
+    transition: border-color .2s;
+  }
+  .bot-card.running { border-color: rgba(0,229,160,.3); }
+  .bot-card.success { border-color: rgba(51,112,255,.3); }
+  .bot-card.error   { border-color: rgba(255,77,106,.3); }
+
+  .bot-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+  .bot-name { font-size: 15px; font-weight: 500; margin-bottom: 3px; }
+  .bot-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  .badge {
+    font-family: var(--font-mono); font-size: 10px; padding: 3px 8px;
+    border-radius: 4px; font-weight: 500; flex-shrink: 0;
+  }
+  .badge.idle    { background: rgba(107,117,133,.15); color: var(--muted); border: 1px solid rgba(107,117,133,.2); }
+  .badge.running { background: rgba(0,229,160,.12); color: var(--accent); border: 1px solid rgba(0,229,160,.25); }
+  .badge.done    { background: rgba(51,112,255,.12); color: var(--lark); border: 1px solid rgba(51,112,255,.25); }
+  .badge.error   { background: rgba(255,77,106,.12); color: var(--danger); border: 1px solid rgba(255,77,106,.25); }
+
+  /* Mini steps inside card */
+  .mini-steps { display: flex; flex-direction: column; gap: 7px; margin: 14px 0; min-height: 84px; }
+  .mini-step  { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); transition: color .25s; }
+  .mini-step.active    { color: var(--accent); }
+  .mini-step.done-step { color: var(--text); }
+  .mini-step.error-step { color: var(--danger); }
+  .mini-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--border);
+    border: 1.5px solid var(--muted); flex-shrink: 0; transition: all .25s;
+  }
+  .mini-step.active    .mini-dot { background: var(--accent); border-color: var(--accent); animation: pulse 1s ease-in-out infinite; }
+  .mini-step.done-step .mini-dot { background: var(--accent); border-color: var(--accent); }
+  .mini-step.error-step .mini-dot { background: var(--danger); border-color: var(--danger); }
+
+  /* Lark result row */
+  .lark-result {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+    font-size: 11px; color: var(--muted); margin-bottom: 8px;
+    opacity: .4; transition: opacity .4s, border-color .4s;
+  }
+  .lark-result:last-of-type { margin-bottom: 14px; }
+  .lark-result.lit { opacity: 1; border-color: rgba(51,112,255,.3); color: var(--text); }
+  .lark-result-icon { font-size: 13px; flex-shrink: 0; }
+  .lark-result-label { flex: 1; font-family: var(--font-mono); font-size: 10px; }
+  .lark-result-val { font-family: var(--font-mono); font-size: 10px; }
+  .lark-result.lit .lark-result-val { color: var(--lark); }
+
+  /* Trigger button */
+  .btn-run {
+    width: 100%; padding: 13px; border: none; border-radius: 8px;
+    font-family: var(--font-mono); font-size: 12px; font-weight: 600;
+    letter-spacing: .06em; cursor: pointer; transition: all .15s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--accent); color: #0d0f12;
+  }
+  .btn-run:hover:not(:disabled) { background: #00ffc3; transform: translateY(-1px); box-shadow: 0 4px 18px rgba(0,229,160,.2); }
+  .btn-run:active { transform: translateY(0); box-shadow: none; }
+  .btn-run:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; transform: none; box-shadow: none; }
+  .spinner { width: 13px; height: 13px; border: 2px solid rgba(13,15,18,.3); border-top-color: #0d0f12; border-radius: 50%; animation: spin .7s linear infinite; }
+
+  /* Bottom row */
+  .bottom-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* Log */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .card-title  { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .log-body {
+    background: #0a0c10; border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px 14px; height: 160px; overflow-y: auto;
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.8;
+  }
+  .log-body::-webkit-scrollbar { width: 3px; }
+  .log-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .log-line { display: flex; gap: 10px; }
+  .log-time { color: var(--muted); flex-shrink: 0; }
+  .log-msg.info  { color: var(--text); }
+  .log-msg.ok    { color: var(--accent); }
+  .log-msg.lark  { color: var(--lark); }
+  .log-msg.warn  { color: var(--warn); }
+  .log-msg.err   { color: var(--danger); }
+  .log-msg.dim   { color: var(--muted); }
+  .log-tag { font-size: 9px; padding: 1px 5px; border-radius: 3px; font-weight: 600; vertical-align: middle; flex-shrink: 0; }
+  .log-tag.rpa  { background: rgba(167,139,250,.15); color: var(--rpa); }
+  .log-tag.lark { background: rgba(51,112,255,.15);  color: var(--lark); }
+
+  /* Config panel */
+  .config-grid { display: flex; flex-direction: column; gap: 8px; }
+  .config-row  { display: flex; align-items: center; gap: 10px; }
+  .config-label { font-family: var(--font-mono); font-size: 10px; color: var(--muted); width: 110px; flex-shrink: 0; letter-spacing: .04em; }
+  .config-val {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 5px;
+    padding: 6px 10px; color: var(--text); font-family: var(--font-mono); font-size: 11px;
+    outline: none; transition: border-color .15s;
+  }
+  .config-val:focus { border-color: rgba(0,229,160,.4); }
+
+  /* Add bot button */
+  .btn-add {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 20px; background: transparent;
+    border: 1px dashed var(--border); border-radius: 12px;
+    color: var(--muted); font-family: var(--font-mono); font-size: 11px;
+    cursor: pointer; transition: all .15s; letter-spacing: .06em;
+  }
+  .btn-add:hover { border-color: var(--muted); color: var(--text); }
+  .btn-secondary {
+    padding: 5px 10px; background: transparent; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 5px;
+    font-family: var(--font-mono); font-size: 10px; cursor: pointer; transition: all .15s;
+  }
+  .btn-secondary:hover { color: var(--text); border-color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <h1>⬡ RPA · Middleware</h1>
+      <p>Bot Trigger Center</p>
+    </div>
+    <div class="sys-pill">
+      <div class="dot" id="sysDot"></div>
+      <span id="sysLabel">READY</span>
+    </div>
+  </div>
+
+  <!-- Bot cards -->
+  <div class="bots-grid" id="botsGrid">
+
+    <!-- Bot 1 -->
+    <div class="bot-card" id="bot-0">
+      <div class="bot-top">
+        <div>
+          <div class="bot-name">Data Extraction Bot</div>
+          <div class="bot-desc">Scrapes report data from source and uploads to Lark</div>
+        </div>
+        <span class="badge idle" id="badge-0">IDLE</span>
+      </div>
+
+      <div class="mini-steps" id="steps-0">
+        <div class="mini-step" id="s0-1"><div class="mini-dot"></div><span>ShadowBot flow triggered</span></div>
+        <div class="mini-step" id="s0-2"><div class="mini-dot"></div><span>RPA extracting data</span></div>
+        <div class="mini-step" id="s0-3"><div class="mini-dot"></div><span>Result received</span></div>
+        <div class="mini-step" id="s0-4"><div class="mini-dot"></div><span>Lark updated</span></div>
+      </div>
+
+      <div class="lark-result" id="lr0-file">
+        <span class="lark-result-icon">📄</span>
+        <span class="lark-result-label">File upload</span>
+        <span class="lark-result-val" id="lr0-file-val">—</span>
+      </div>
+      <div class="lark-result" id="lr0-doc">
+        <span class="lark-result-icon">📋</span>
+        <span class="lark-result-label">Doc update</span>
+        <span class="lark-result-val" id="lr0-doc-val">—</span>
+      </div>
+
+      <button class="btn-run" id="btn-0" onclick="triggerBot(0)">
+        <span id="btn0-icon">▶</span> RUN BOT
+      </button>
+    </div>
+
+    <!-- Bot 2 -->
+    <div class="bot-card" id="bot-1">
+      <div class="bot-top">
+        <div>
+          <div class="bot-name">Form Submit Bot</div>
+          <div class="bot-desc">Fills and submits forms, logs results to Lark sheet</div>
+        </div>
+        <span class="badge idle" id="badge-1">IDLE</span>
+      </div>
+
+      <div class="mini-steps" id="steps-1">
+        <div class="mini-step" id="s1-1"><div class="mini-dot"></div><span>ShadowBot flow triggered</span></div>
+        <div class="mini-step" id="s1-2"><div class="mini-dot"></div><span>RPA filling forms</span></div>
+        <div class="mini-step" id="s1-3"><div class="mini-dot"></div><span>Submission confirmed</span></div>
+        <div class="mini-step" id="s1-4"><div class="mini-dot"></div><span>Lark updated</span></div>
+      </div>
+
+      <div class="lark-result" id="lr1-file">
+        <span class="lark-result-icon">📄</span>
+        <span class="lark-result-label">File upload</span>
+        <span class="lark-result-val" id="lr1-file-val">—</span>
+      </div>
+      <div class="lark-result" id="lr1-doc">
+        <span class="lark-result-icon">📋</span>
+        <span class="lark-result-label">Doc update</span>
+        <span class="lark-result-val" id="lr1-doc-val">—</span>
+      </div>
+
+      <button class="btn-run" id="btn-1" onclick="triggerBot(1)">
+        <span id="btn1-icon">▶</span> RUN BOT
+      </button>
+    </div>
+
+    <!-- Add bot placeholder -->
+    <button class="btn-add" onclick="addBot()">+ ADD BOT</button>
+
+  </div>
+
+  <!-- Bottom row: log + config -->
+  <div class="bottom-row">
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Activity log</span>
+        <button class="btn-secondary" onclick="clearLog()">CLEAR</button>
+      </div>
+      <div class="log-body" id="logBody">
+        <div class="log-line"><span class="log-time">—</span><span class="log-msg dim">System ready. Click a bot to trigger.</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Integration config</span>
+      </div>
+      <div class="config-grid">
+        <div class="config-row">
+          <span class="config-label">ShadowBot URL</span>
+          <input class="config-val" type="text" value="http://localhost:8080/api/trigger" id="cfgShadowbot">
+        </div>
+        <div class="config-row">
+          <span class="config-label">API key</span>
+          <input class="config-val" type="password" value="sk-shadowbot-demo" id="cfgKey">
+        </div>
+        <div class="config-row">
+          <span class="config-label">Callback URL</span>
+          <input class="config-val" type="text" value="http://localhost:3000/callback" id="cfgCallback">
+        </div>
+        <div class="config-row" style="margin-top:4px; padding-top:12px; border-top:1px solid var(--border)">
+          <span class="config-label">Lark App ID</span>
+          <input class="config-val" type="text" value="cli_demo_app_id" id="cfgLarkId">
+        </div>
+        <div class="config-row">
+          <span class="config-label">Lark Secret</span>
+          <input class="config-val" type="password" value="lark-secret-demo" id="cfgLarkSecret">
+        </div>
+        <div class="config-row">
+          <span class="config-label">Lark Doc token</span>
+          <input class="config-val" type="text" value="doc_abc123xyz789" id="cfgDocToken">
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const bots = [
+  { name: 'Data Extraction Bot', flow: 'Main.flow',    recordsLabel: '248 records', fileLabel: 'report' },
+  { name: 'Form Submit Bot',     flow: '子流程1.flow',  recordsLabel: '12 forms',   fileLabel: 'submit_log' },
+];
+
+let running = [false, false];
+let aborts  = [false, false];
+let timers  = [[], []];
+
+function now() { return new Date().toLocaleTimeString('en-GB', { hour12: false }); }
+
+function log(msg, type = 'info', tag = null) {
+  const lb = document.getElementById('logBody');
+  const line = document.createElement('div');
+  line.className = 'log-line';
+  const tagHtml = tag ? `<span class="log-tag ${tag}">${tag.toUpperCase()}</span>` : '';
+  line.innerHTML = `<span class="log-time">${now()}</span>${tagHtml}<span class="log-msg ${type}">${msg}</span>`;
+  lb.appendChild(line);
+  lb.scrollTop = lb.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('logBody').innerHTML = '<div class="log-line"><span class="log-time">—</span><span class="log-msg dim">Log cleared.</span></div>';
+}
+
+function setMiniStep(botIdx, stepNum, state) {
+  const el = document.getElementById(`s${botIdx}-${stepNum}`);
+  if (el) el.className = 'mini-step ' + state;
+}
+
+function resetBot(botIdx) {
+  for (let i = 1; i <= 4; i++) setMiniStep(botIdx, i, '');
+  document.getElementById(`badge-${botIdx}`).className = 'badge idle';
+  document.getElementById(`badge-${botIdx}`).textContent = 'IDLE';
+  document.getElementById(`bot-${botIdx}`).className = 'bot-card';
+  document.getElementById(`lr${botIdx}-file`).classList.remove('lit');
+  document.getElementById(`lr${botIdx}-doc`).classList.remove('lit');
+  document.getElementById(`lr${botIdx}-file-val`).textContent = '—';
+  document.getElementById(`lr${botIdx}-doc-val`).textContent = '—';
+}
+
+async function triggerBot(idx) {
+  if (running[idx]) return;
+  running[idx] = true;
+  aborts[idx]  = false;
+
+  const bot = bots[idx];
+  const btn = document.getElementById(`btn-${idx}`);
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> RUNNING`;
+
+  resetBot(idx);
+  document.getElementById(`badge-${idx}`).className = 'badge running';
+  document.getElementById(`badge-${idx}`).textContent = 'RUNNING';
+  document.getElementById(`bot-${idx}`).className = 'bot-card running';
+  document.getElementById('sysLabel').textContent = 'BOT ACTIVE';
+
+  log(`${bot.name} — trigger sent`, 'ok', 'rpa');
+
+  const delay = ms => new Promise(res => {
+    const id = setTimeout(res, ms);
+    timers[idx].push(id);
+  });
+
+  async function run() {
+    // Step 1: trigger
+    setMiniStep(idx, 1, 'active');
+    await delay(700);
+    if (aborts[idx]) return finish(idx, true);
+    setMiniStep(idx, 1, 'done-step');
+    log(`ShadowBot flow "${bot.flow}" started`, 'info', 'rpa');
+
+    // Step 2: RPA running
+    setMiniStep(idx, 2, 'active');
+    await delay(2200);
+    if (aborts[idx]) return finish(idx, true);
+    setMiniStep(idx, 2, 'done-step');
+    log(`RPA complete — ${bot.recordsLabel}`, 'ok', 'rpa');
+
+    // Step 3: result received
+    setMiniStep(idx, 3, 'active');
+    await delay(500);
+    if (aborts[idx]) return finish(idx, true);
+    setMiniStep(idx, 3, 'done-step');
+    log('Result received by middleware', 'info');
+
+    // Step 4: Lark
+    setMiniStep(idx, 4, 'active');
+    const fname = `${bot.fileLabel}_${new Date().toISOString().slice(0,10)}.xlsx`;
+    const docToken = document.getElementById('cfgDocToken').value;
+    await delay(1000);
+    if (aborts[idx]) return finish(idx, true);
+    setMiniStep(idx, 4, 'done-step');
+
+    document.getElementById(`lr${idx}-file`).classList.add('lit');
+    document.getElementById(`lr${idx}-doc`).classList.add('lit');
+    document.getElementById(`lr${idx}-file-val`).textContent = fname;
+    document.getElementById(`lr${idx}-doc-val`).textContent = docToken;
+    log(`File uploaded: ${fname}`, 'lark', 'lark');
+    log(`Doc updated: ${docToken}`, 'lark', 'lark');
+
+    finish(idx, false);
+  }
+
+  run();
+}
+
+function finish(idx, stopped) {
+  running[idx] = false;
+  const btn = document.getElementById(`btn-${idx}`);
+  btn.disabled = false;
+  btn.innerHTML = '▶ RUN BOT';
+
+  let anyRunning = running.some(Boolean);
+  if (!anyRunning) document.getElementById('sysLabel').textContent = 'READY';
+
+  if (stopped) {
+    document.getElementById(`badge-${idx}`).className = 'badge error';
+    document.getElementById(`badge-${idx}`).textContent = 'STOPPED';
+    document.getElementById(`bot-${idx}`).className = 'bot-card error';
+    log(`${bots[idx].name} stopped.`, 'warn');
+  } else {
+    document.getElementById(`badge-${idx}`).className = 'badge done';
+    document.getElementById(`badge-${idx}`).textContent = 'DONE';
+    document.getElementById(`bot-${idx}`).className = 'bot-card success';
+    log(`${bots[idx].name} complete ✓`, 'ok');
+  }
+}
+
+let botCount = 2;
+function addBot() {
+  const idx = botCount++;
+  const name = `Bot ${idx + 1}`;
+  bots.push({ name, flow: 'Main.flow', recordsLabel: '— records', fileLabel: 'output' });
+  running.push(false);
+  aborts.push(false);
+  timers.push([]);
+
+  const grid = document.getElementById('botsGrid');
+  const addBtn = grid.querySelector('.btn-add');
+
+  const card = document.createElement('div');
+  card.className = 'bot-card';
+  card.id = `bot-${idx}`;
+  card.innerHTML = `
+    <div class="bot-top">
+      <div>
+        <div class="bot-name" contenteditable="true" style="outline:none;border-bottom:1px dashed var(--border);padding-bottom:2px" 
+             onblur="bots[${idx}].name=this.textContent">${name}</div>
+        <div class="bot-desc" style="margin-top:4px">Click name to edit. Add your ShadowBot flow.</div>
+      </div>
+      <span class="badge idle" id="badge-${idx}">IDLE</span>
+    </div>
+    <div class="mini-steps" id="steps-${idx}">
+      <div class="mini-step" id="s${idx}-1"><div class="mini-dot"></div><span>ShadowBot flow triggered</span></div>
+      <div class="mini-step" id="s${idx}-2"><div class="mini-dot"></div><span>RPA running</span></div>
+      <div class="mini-step" id="s${idx}-3"><div class="mini-dot"></div><span>Result received</span></div>
+      <div class="mini-step" id="s${idx}-4"><div class="mini-dot"></div><span>Lark updated</span></div>
+    </div>
+    <div class="lark-result" id="lr${idx}-file">
+      <span class="lark-result-icon">📄</span>
+      <span class="lark-result-label">File upload</span>
+      <span class="lark-result-val" id="lr${idx}-file-val">—</span>
+    </div>
+    <div class="lark-result" id="lr${idx}-doc">
+      <span class="lark-result-icon">📋</span>
+      <span class="lark-result-label">Doc update</span>
+      <span class="lark-result-val" id="lr${idx}-doc-val">—</span>
+    </div>
+    <button class="btn-run" id="btn-${idx}" onclick="triggerBot(${idx})">
+      ▶ RUN BOT
+    </button>`;
+
+  grid.insertBefore(card, addBtn);
+}
+</script>
+</body>
+</html>
